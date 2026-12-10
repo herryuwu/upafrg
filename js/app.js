@@ -91,7 +91,7 @@ function medLinha(p,m){
   const s=status(m),pct=Math.max(0,Math.min(100,(Math.min(s.dia,m.dias)/m.dias)*100));
   return `<div class="med lv-${s.nv}"><div><div class="med-n">${esc(m.nome)}${m.pos?` <span class="pos">${esc(m.pos)}</span>`:''}</div><div class="meta">Dia ${Math.max(0,Math.min(s.dia,99))} de ${m.dias} · início ${br(m.inicio)} · ${m.doses.length} dose${m.doses.length===1?'':'s'}</div></div>
   <div class="st"><span class="chip ${s.nv}">${s.nv==='aviso'?ic('clock'):s.nv==='fim'?ic('alert'):s.nv==='susp'?ic('pause'):''}${esc(s.txt)}</span><div class="prog"><i style="width:${pct}%"></i></div></div>
-  <div>${p.status==='ativo'&&!p.excluidoEm&&!m.suspenso?`<button class="so-edit" data-a="dose" data-p="${esc(p.id)}" data-m="${esc(m.id)}">${ic('pill')}Registrar dose</button>`:''}</div></div>`;
+  <div class="med-a">${p.status==='ativo'&&!p.excluidoEm&&(s.nv==='aviso'||s.nv==='fim')?`<button class="so-farm" data-a="estender" data-p="${esc(p.id)}" data-m="${esc(m.id)}">${ic('calplus')}Estender</button>`:''}${p.status==='ativo'&&!p.excluidoEm&&!m.suspenso?`<button class="so-edit" data-a="dose" data-p="${esc(p.id)}" data-m="${esc(m.id)}">${ic('pill')}Registrar dose</button>`:''}</div></div>`;
 }
 function render(){
   const q=$('#busca').value.trim().toLowerCase();

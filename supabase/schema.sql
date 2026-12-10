@@ -254,6 +254,12 @@ grant select on public.perfis to authenticated;
 grant select, insert, update, delete on public.pacientes, public.medicamentos, public.doses to authenticated;
 grant select, insert on public.historico to authenticated;
 
+-- A função de usuários usa a chave secreta (papel service_role). Nos projetos
+-- novos do Supabase as tabelas não vêm liberadas automaticamente: libera aqui.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.perfis, public.pacientes, public.medicamentos, public.doses, public.historico to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 revoke execute on function public.papel_atual()   from public, anon;
 revoke execute on function public.senha_trocada() from public, anon;
 grant  execute on function public.papel_atual()   to authenticated;

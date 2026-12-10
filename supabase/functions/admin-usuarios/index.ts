@@ -20,15 +20,22 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const SENHA_PADRAO = Deno.env.get("SENHA_PADRAO") ?? "UPACONTROLE2026";
 const PAPEIS = ["farmaceutico", "tecnico", "coordenacao"];
 
-// Chave de servidor: a nova (SUPABASE_SECRET_KEYS, um JSON por nome) ou a
-// antiga (SUPABASE_SERVICE_ROLE_KEY). O Supabase preenche as duas sozinho.
-function chaveServidor(): string | undefined {
+// Lê uma chave do ambiente: a nova (JSON por nome, ex. {"default": "sb_..."})
+// ou a antiga (JWT). O Supabase preenche essas variáveis sozinho.
+function lerChave(nova: string, antiga: string): { valor?: string; origem: string } {
   try {
-    const novas = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
-    const k = novas.default ?? Object.values(novas)[0];
-    if (typeof k === "string" && k) return k;
+    const bruto = Deno.env.get(nova);
+    if (bruto) {
+      const j = JSON.parse(bruto);
+      for (const c of [j?.default, ...Object.values(j ?? {})]) {
+        const v = typeof c === "string" ? c
+          : (c && typeof c === "object" ? ((c as Record<string, unknown>).api_key ?? (c as Record<string, unknown>).key) : undefined);
+        if (typeof v === "string" && v) return { valor: v, origem: nova };
+      }
+    }
   } catch { /* segue para a chave antiga */ }
-  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || undefined;
+  const v = Deno.env.get(antiga);
+  return v ? { valor: v, origem: antiga } : { origem: "nenhuma" };
 }
 
 const cors = {
@@ -50,23 +57,42 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return erro("Método não permitido.", 405);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const servico = chaveServidor();
-  if (!servico) return erro("A função não encontrou a chave secreta do projeto.", 500);
-  const admin = createClient(url, servico, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
-  // Quem está chamando? O app manda o token de login no cabeçalho Authorization.
+  // 1) Quem está chamando? Conferido com o login da própria pessoa,
+  //    do mesmo jeito que o app faz (chave pública + token de login).
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token || token.startsWith("sb_")) return erro("Entre no sistema para usar esta função.", 401);
-  const { data: sessao, error: erroSessao } = await admin.auth.getUser(token);
+  const publica = req.headers.get("apikey") || lerChave("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY").valor;
+  if (!publica) return erro("A função não encontrou a chave pública do projeto.", 500);
+  const comoUsuario = createClient(url, publica, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: sessao, error: erroSessao } = await comoUsuario.auth.getUser(token);
   const eu = sessao?.user;
   if (erroSessao || !eu) return erro("Sessão expirada. Entre de novo.", 401);
-  const { data: meuPerfil } = await admin
-    .from("perfis").select("papel, ativo").eq("id", eu.id).maybeSingle();
-  if (!meuPerfil?.ativo || meuPerfil.papel !== "farmaceutico") {
-    return erro("Só farmacêuticos podem gerenciar usuários.", 403);
+
+  const { data: meuPapel, error: erroPapel } = await comoUsuario.rpc("papel_atual");
+  if (erroPapel) {
+    console.error("papel_atual falhou:", erroPapel.message);
+    return erro("Não foi possível conferir o seu papel: " + erroPapel.message, 500);
   }
+  if (meuPapel !== "farmaceutico") return erro("Só farmacêuticos podem gerenciar usuários.", 403);
+
+  // 2) Para criar e alterar usuários, a função usa a chave secreta do projeto.
+  const secreta = lerChave("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
+  console.log("chave secreta lida de:", secreta.origem);
+  if (!secreta.valor) return erro("A função não encontrou a chave secreta do projeto.", 500);
+  const admin = createClient(url, secreta.valor, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const falhaAdmin = (etapa: string, e: { message?: string } | null) => {
+    console.error(etapa + ":", e?.message);
+    const chave = /api key|apikey|jwt|unauthori|forbidden|not allowed|permission/i.test(e?.message ?? "");
+    return erro(chave
+      ? "A chave secreta do projeto não foi aceita (" + etapa + "): " + e?.message
+      : "Falha ao " + etapa + ": " + (e?.message ?? "erro desconhecido"), 500);
+  };
 
   let corpo: Record<string, unknown>;
   try {
@@ -93,13 +119,13 @@ Deno.serve(async (req) => {
         user_metadata: { nome, papel },
       });
       if (error) {
-        const jaExiste = /already|registered|exists/i.test(error.message);
-        return erro(jaExiste ? "Já existe um usuário com esse e-mail." : error.message);
+        if (/already|registered|exists/i.test(error.message)) return erro("Já existe um usuário com esse e-mail.");
+        return falhaAdmin("criar o usuário", error);
       }
       // O perfil nasce pelo gatilho do banco; aqui garantimos nome, papel e a troca de senha.
-      await admin.from("perfis")
-        .update({ nome, papel, ativo: true, troca_senha: true })
-        .eq("id", data.user.id);
+      const { error: erroPerfil } = await admin.from("perfis")
+        .upsert({ id: data.user.id, email, nome, papel, ativo: true, troca_senha: true });
+      if (erroPerfil) return falhaAdmin("gravar o perfil", erroPerfil);
       return resposta({ ok: true, id: data.user.id });
     }
 
@@ -107,8 +133,9 @@ Deno.serve(async (req) => {
       const id = texto(corpo.id);
       if (!id) return erro("Usuário não informado.");
       const { error } = await admin.auth.admin.updateUserById(id, { password: SENHA_PADRAO });
-      if (error) return erro(error.message);
-      await admin.from("perfis").update({ troca_senha: true }).eq("id", id);
+      if (error) return falhaAdmin("redefinir a senha", error);
+      const { error: erroPerfil } = await admin.from("perfis").update({ troca_senha: true }).eq("id", id);
+      if (erroPerfil) return falhaAdmin("gravar o perfil", erroPerfil);
       return resposta({ ok: true });
     }
 
@@ -134,13 +161,14 @@ Deno.serve(async (req) => {
       }
 
       const { error } = await admin.from("perfis").update(mudancas).eq("id", id);
-      if (error) return erro(error.message);
+      if (error) return falhaAdmin("gravar o perfil", error);
 
       // Usuário desativado também fica bloqueado no login.
       if (mudancas.ativo !== undefined) {
-        await admin.auth.admin.updateUserById(id, {
+        const { error: erroBan } = await admin.auth.admin.updateUserById(id, {
           ban_duration: mudancas.ativo ? "none" : "876000h",
         });
+        if (erroBan) return falhaAdmin("bloquear ou desbloquear o login", erroBan);
       }
       return resposta({ ok: true });
     }

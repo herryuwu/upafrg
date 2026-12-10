@@ -279,3 +279,7 @@ header .search{margin-bottom:10px}
   header .bar{flex-direction:column-reverse;align-items:stretch;gap:0}
   header .search{margin:0 0 12px;flex:none}
 }
+
+/* botões da linha do medicamento (Estender aparece quando está perto do fim ou vencido) */
+.med-a{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:600px){.med-a{justify-content:stretch}.med-a button{flex:1}}
