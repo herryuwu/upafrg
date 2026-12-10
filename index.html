@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UPA Controle — Antimicrobianos</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body class="deslogado iniciando">
+
+<!-- ===================== LOGIN ===================== -->
+<div id="login">
+  <section class="lg-l">
+    <picture class="lg-foto"><source media="(max-width:760px)" srcset="img/upa-fachada-800.jpg"><img src="img/upa-fachada.jpg" alt=""></picture>
+    <div class="lg-veu" aria-hidden="true"></div>
+    <div class="lg-brand"><svg width="48" height="48" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#fff"/><path d="M18 10h8v8h8v8h-8v8h-8v-8h-8v-8h8z" fill="#0b2a6b"/><circle cx="34" cy="10" r="5" fill="#7aa2f0"/></svg><div><b>UPA Controle</b><span>Farmácia · Fazenda Rio Grande</span></div></div>
+    <div class="lg-hero">
+      <h2>Bem-vindo ao<br><strong>UPA Controle</strong></h2>
+      <p>As fichas de dispensação da farmácia em um só lugar, com cada pessoa no acesso certo.</p>
+    </div>
+  </section>
+
+  <section class="lg-r">
+    <div class="lg-faixa" aria-hidden="true"><i></i><i></i></div>
+    <!-- Entrar -->
+    <form class="lg-form" id="lg-form" novalidate>
+      <h3>Entrar no <strong>UPA Controle</strong></h3>
+      <label class="sr" for="lg-email">E-mail</label>
+      <div class="fld"><span class="ti" data-ic="mail"></span><input id="lg-email" type="email" autocomplete="username" placeholder="E-mail" required></div>
+      <label class="sr" for="lg-senha">Senha</label>
+      <div class="fld"><span class="ti" data-ic="lock"></span><input id="lg-senha" type="password" autocomplete="current-password" placeholder="Senha" required><button type="button" class="olho" data-alvo="lg-senha" aria-label="Mostrar senha"><span class="ti" data-ic="eye"></span></button></div>
+      <p class="lg-erro" id="lg-erro" role="alert" hidden></p>
+      <div class="lg-row"><label><input type="checkbox" id="lg-manter">Manter conectado</label><a href="#esqueci" id="lg-esqueci">Esqueci minha senha</a></div>
+      <button class="pri lg-btn" id="lg-entrar">Entrar<span class="ti" data-ic="arrow"></span></button>
+      <p class="lg-alt">Primeiro acesso? Entre com a senha padrão que você recebeu. Logo em seguida você cria uma senha só sua.</p>
+      <p class="lg-alt">Ainda não tem acesso? <a href="#acesso" id="lg-acesso">Fale com o farmacêutico responsável</a></p>
+    </form>
+
+    <!-- Criar senha nova (primeiro acesso ou senha redefinida) -->
+    <form class="lg-form" id="lg-nova" novalidate hidden>
+      <h3>Crie a sua <strong>senha</strong></h3>
+      <p class="lg-txt">Você entrou com a senha padrão. Para continuar, crie uma senha só sua. Ninguém mais vai saber qual é.</p>
+      <label class="sr" for="lg-n1">Nova senha</label>
+      <div class="fld"><span class="ti" data-ic="lock"></span><input id="lg-n1" type="password" autocomplete="new-password" placeholder="Nova senha" required><button type="button" class="olho" data-alvo="lg-n1" aria-label="Mostrar senha"><span class="ti" data-ic="eye"></span></button></div>
+      <label class="sr" for="lg-n2">Repita a nova senha</label>
+      <div class="fld"><span class="ti" data-ic="lock"></span><input id="lg-n2" type="password" autocomplete="new-password" placeholder="Repita a nova senha" required></div>
+      <ul class="lg-req" id="lg-req">
+        <li data-r="tam">Pelo menos 8 caracteres</li>
+        <li data-r="num">Pelo menos um número</li>
+        <li data-r="dif">Diferente da senha padrão</li>
+        <li data-r="igual">As duas senhas iguais</li>
+      </ul>
+      <p class="lg-erro" id="lg-nova-erro" role="alert" hidden></p>
+      <button class="pri lg-btn" id="lg-salvar">Salvar e entrar<span class="ti" data-ic="arrow"></span></button>
+      <p class="lg-alt"><a href="#sair" id="lg-cancelar">Sair</a></p>
+    </form>
+
+    <!-- Supabase ainda não configurado -->
+    <div class="lg-form" id="lg-config" hidden>
+      <h3>Falta <strong>configurar</strong></h3>
+      <p class="lg-txt">O sistema ainda não está ligado ao banco de dados. Preencha o endereço e a chave pública do Supabase no arquivo <code>js/config.js</code> e publique de novo. O passo a passo está no <code>README.md</code>.</p>
+    </div>
+  </section>
+</div>
+
+<div id="iniciando" aria-live="polite"><span class="spin" aria-hidden="true"></span>Carregando…</div>
+
+<!-- ===================== APP ===================== -->
+<header>
+  <div class="top">
+    <div class="marca"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#fff"/><path d="M18 10h8v8h8v8h-8v8h-8v-8h-8v-8h8z" fill="#0b2a6b"/><circle cx="34" cy="10" r="5" fill="#7aa2f0"/></svg>
+    <h1>Controle de antimicrobianos<small>Farmácia · UPA Fazenda Rio Grande</small></h1></div>
+    <div class="acoes">
+      <div class="user"><span class="av" id="u-av"></span><span class="nm"><b id="u-nome"></b><span id="u-perfil"></span></span><button id="sair" aria-label="Sair"><span class="ti" data-ic="logout"></span>Sair</button></div>
+      <button id="usuarios" class="so-farm"><span class="ti" data-ic="users"></span>Usuários</button>
+      <button id="lixeira" class="so-farm" aria-label="Lixeira"><span class="ti" data-ic="trash"></span>Lixeira<span class="badge" id="n-lixo"></span></button>
+      <button class="pri so-edit" id="novo"><span class="ti" data-ic="plus"></span>Novo paciente</button>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-ativos" aria-selected="true"><span class="ti" data-ic="pulse"></span>Em tratamento <span id="n-ativos"></span></button>
+      <button class="tab" role="tab" id="tab-lib" aria-selected="false"><span class="ti" data-ic="done"></span>Liberados <span id="n-lib"></span></button>
+    </div>
+    <input class="search" id="busca" type="search" placeholder="Buscar paciente ou medicamento" aria-label="Buscar">
+  </div>
+</header>
+<main>
+  <div class="migrar so-farm" id="migrar" hidden></div>
+  <div class="resumo" id="resumo"></div>
+  <div id="alertas"></div>
+  <div id="lista"><p class="note">Carregando fichas…</p></div>
+  <p class="note" id="aviso-db"></p>
+  <section class="backup" aria-label="Backup"><div class="bk-t"><span class="ti" data-ic="db"></span><div><b>Backup</b><span class="note">Baixe uma cópia de todas as fichas. O farmacêutico também pode restaurar uma cópia.</span></div></div>
+  <div><button id="exportar"><span class="ti" data-ic="download"></span>Exportar backup</button><button id="importar" class="so-farm"><span class="ti" data-ic="upload"></span>Importar backup</button><input type="file" id="arq" accept=".json,application/json" hidden></div></section>
+</main>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="js/dados.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
