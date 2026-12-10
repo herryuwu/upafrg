@@ -64,8 +64,9 @@ Em **Authentication → Sign In / Providers**, desligue **Allow new users to sig
 1. Abra **Edge Functions** e clique em **Deploy a new function → Via Editor**.
 2. Dê o nome **`admin-usuarios`** (exatamente assim).
 3. Apague o código de exemplo, cole o conteúdo de `supabase/functions/admin-usuarios/index.ts` e clique em **Deploy function**.
+4. Na página da função, abra **Details** e **desligue "Verify JWT"** (às vezes aparece como "Enforce JWT verification") e salve. A própria função confere quem está logado; o verificador automático não entende as chaves novas e recusaria todo mundo.
 
-Se preferir a linha de comando: `supabase functions deploy admin-usuarios`.
+Se preferir a linha de comando: `supabase functions deploy admin-usuarios --no-verify-jwt`.
 
 ### 5. Criar o primeiro farmacêutico (você)
 
@@ -83,11 +84,12 @@ Os outros usuários você cria pelo próprio sistema, na tela **Usuários**.
 
 ### 6. Ligar o site ao banco
 
-1. Em **Project Settings → API**, copie a **Project URL** e a chave **anon public**.
-2. Cole as duas em `js/config.js`.
-3. Envie para o GitHub. O Netlify publica sozinho.
+1. Copie a **URL do projeto** (botão **Connect** no topo do painel; use só `https://xxxx.supabase.co`, sem `/rest/v1/`).
+2. Em **Settings → API Keys**, copie a **Publishable key** (`sb_publishable_...`). Em projetos antigos, a chave **anon** (`eyJ...`, aba *Legacy API Keys*) também funciona.
+3. Cole as duas em `js/config.js`.
+4. Envie para o GitHub. O Netlify publica sozinho.
 
-Nunca coloque a chave **service_role** no site. Ela dá acesso total ao banco e fica só no Supabase.
+Nunca coloque no site, nem mande por mensagem, a **secret key** (`sb_secret_...`) ou a **service_role**. Elas dão acesso total ao banco, passando por cima de todas as regras, e ficam só dentro do Supabase. Se uma delas vazar, crie uma nova em **Settings → API Keys** e apague a antiga.
 
 ### 7. Passar as fichas antigas para o banco
 
@@ -111,4 +113,4 @@ Faça isso em cada computador que tinha fichas. Se uma ficha já estiver no banc
 
 - `supabase/schema.sql` rodou num PostgreSQL 16 com o login do Supabase simulado: 37 testes de permissão (o que cada papel pode e não pode fazer, autoria do histórico, exclusão em cascata).
 - O app foi testado no navegador com um Supabase simulado: login, senha padrão e troca obrigatória, migração das fichas antigas, criação de usuários, permissões de cada papel, "manter conectado" e a versão de celular.
-- A função `admin-usuarios` ainda não foi testada num Supabase de verdade. Teste a criação de um usuário logo depois de publicar.
+- A função `admin-usuarios` foi testada com o Supabase simulado (login, permissões, criar, redefinir, desativar). Ainda falta testar num Supabase de verdade: crie um usuário logo depois de publicar.

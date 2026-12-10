@@ -9,12 +9,27 @@
 // Toda conta criada ou redefinida fica marcada para trocar a senha no
 // próximo login. A senha padrão vem do segredo SENHA_PADRAO; se ele não
 // existir, usa UPACONTROLE2026.
+//
+// Publique com "Verify JWT" DESLIGADO: a própria função confere o login
+// de quem chama (o verificador automático não entende as chaves novas
+// sb_publishable_ / sb_secret_).
 // =====================================================================
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SENHA_PADRAO = Deno.env.get("SENHA_PADRAO") ?? "UPACONTROLE2026";
 const PAPEIS = ["farmaceutico", "tecnico", "coordenacao"];
+
+// Chave de servidor: a nova (SUPABASE_SECRET_KEYS, um JSON por nome) ou a
+// antiga (SUPABASE_SERVICE_ROLE_KEY). O Supabase preenche as duas sozinho.
+function chaveServidor(): string | undefined {
+  try {
+    const novas = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    const k = novas.default ?? Object.values(novas)[0];
+    if (typeof k === "string" && k) return k;
+  } catch { /* segue para a chave antiga */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || undefined;
+}
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -35,19 +50,18 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return erro("Método não permitido.", 405);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const servico = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-  // Quem está chamando?
-  const comoUsuario = createClient(url, anon, {
-    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-    auth: { persistSession: false },
+  const servico = chaveServidor();
+  if (!servico) return erro("A função não encontrou a chave secreta do projeto.", 500);
+  const admin = createClient(url, servico, {
+    auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: sessao } = await comoUsuario.auth.getUser();
-  const eu = sessao?.user;
-  if (!eu) return erro("Sessão expirada. Entre de novo.", 401);
 
-  const admin = createClient(url, servico, { auth: { persistSession: false } });
+  // Quem está chamando? O app manda o token de login no cabeçalho Authorization.
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token || token.startsWith("sb_")) return erro("Entre no sistema para usar esta função.", 401);
+  const { data: sessao, error: erroSessao } = await admin.auth.getUser(token);
+  const eu = sessao?.user;
+  if (erroSessao || !eu) return erro("Sessão expirada. Entre de novo.", 401);
   const { data: meuPerfil } = await admin
     .from("perfis").select("papel, ativo").eq("id", eu.id).maybeSingle();
   if (!meuPerfil?.ativo || meuPerfil.papel !== "farmaceutico") {

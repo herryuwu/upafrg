@@ -1,14 +1,15 @@
 // =====================================================================
 // Configuração do Supabase
 //
-// Pegue os dois valores no painel do Supabase:
-//   Project Settings → API → "Project URL" e "anon public"
+// Onde achar no painel do Supabase:
+//   URL:   botão "Connect" no topo do projeto (sem o "/rest/v1/" no fim)
+//   Chave: Settings → API Keys → "Publishable key" (sb_publishable_...)
 //
-// A chave "anon public" pode ficar aqui: ela é pública por natureza e
+// A chave publishable pode ficar aqui: ela é pública por natureza e
 // sozinha não dá acesso a nada (as regras do banco exigem login).
-// NUNCA coloque aqui a chave "service_role".
+// NUNCA coloque aqui a "secret key" (sb_secret_...) nem a "service_role".
 // =====================================================================
 window.UPA_CONFIG = {
-  SUPABASE_URL: "",       // ex.: "https://abcdefghijkl.supabase.co"
-  SUPABASE_ANON_KEY: ""   // ex.: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  SUPABASE_URL: "https://gtclhqqhgihuzetvviqg.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_vQtP5-2D6wLHJjpMTr0qwg_8ifBPdN0"
 };
