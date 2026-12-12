@@ -7,7 +7,8 @@
 --
 -- Papéis:
 --   farmaceutico  acesso completo, inclusive usuários, lixeira e exclusão
---   tecnico       cria fichas, adiciona medicamentos e registra doses
+--   tecnico       cria fichas, adiciona medicamentos, registra doses,
+--                 estende o tempo de uso e libera o tratamento
 --   coordenacao   só consulta (lista, fichas, PDF e backup)
 -- =====================================================================
 
@@ -238,6 +239,49 @@ create trigger historico_autoria
   before insert on public.historico
   for each row execute function public.historico_autoria();
 
+-- O técnico pode alterar fichas só de dois jeitos: aumentar os dias de um
+-- medicamento (estender) e liberar o tratamento. Qualquer outra mudança
+-- dele é recusada aqui, mesmo que alguém tente por fora da tela.
+create or replace function public.limite_tecnico()
+returns trigger
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if public.papel_atual() is distinct from 'tecnico' then
+    return new;
+  end if;
+  if tg_table_name = 'medicamentos' then
+    if new.dias <= old.dias
+       or new.nome      is distinct from old.nome
+       or new.posologia is distinct from old.posologia
+       or new.inicio    is distinct from old.inicio
+       or (new.suspenso and not old.suspenso) then
+      raise exception 'Técnicos só podem estender o tempo de uso.' using errcode = '42501';
+    end if;
+  elsif tg_table_name = 'pacientes' then
+    if not (old.status = 'ativo' and new.status = 'liberado'
+            and old.excluido_em is null and new.excluido_em is null
+            and new.nome         is not distinct from old.nome
+            and new.dn           is not distinct from old.dn
+            and new.internamento is not distinct from old.internamento) then
+      raise exception 'Técnicos só podem liberar o tratamento.' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists tecnico_limite on public.pacientes;
+create trigger tecnico_limite
+  before update on public.pacientes
+  for each row execute function public.limite_tecnico();
+
+drop trigger if exists tecnico_limite on public.medicamentos;
+create trigger tecnico_limite
+  before update on public.medicamentos
+  for each row execute function public.limite_tecnico();
+
 -- ---------------------------------------------------------------------
 -- Regras de acesso (Row Level Security)
 -- ---------------------------------------------------------------------
@@ -282,8 +326,8 @@ create policy pacientes_criar on public.pacientes for insert to authenticated
   with check (public.papel_atual() in ('farmaceutico', 'tecnico')
               and status = 'ativo' and excluido_em is null);
 create policy pacientes_editar on public.pacientes for update to authenticated
-  using (public.papel_atual() = 'farmaceutico')
-  with check (public.papel_atual() = 'farmaceutico');
+  using (public.papel_atual() in ('farmaceutico', 'tecnico'))
+  with check (public.papel_atual() in ('farmaceutico', 'tecnico'));   -- técnico: só liberar (ver limite_tecnico)
 create policy pacientes_excluir on public.pacientes for delete to authenticated
   using (public.papel_atual() = 'farmaceutico');
 
@@ -297,8 +341,8 @@ create policy medicamentos_ler on public.medicamentos for select to authenticate
 create policy medicamentos_criar on public.medicamentos for insert to authenticated
   with check (public.papel_atual() in ('farmaceutico', 'tecnico'));
 create policy medicamentos_editar on public.medicamentos for update to authenticated
-  using (public.papel_atual() = 'farmaceutico')
-  with check (public.papel_atual() = 'farmaceutico');
+  using (public.papel_atual() in ('farmaceutico', 'tecnico'))
+  with check (public.papel_atual() in ('farmaceutico', 'tecnico'));   -- técnico: só estender (ver limite_tecnico)
 create policy medicamentos_excluir on public.medicamentos for delete to authenticated
   using (public.papel_atual() = 'farmaceutico');
 

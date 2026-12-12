@@ -24,7 +24,8 @@ Esta versão guarda tudo num banco de dados (Supabase), com login individual e n
 | Ver fichas, baixar PDF, exportar backup | ✓ | ✓ | ✓ |
 | Criar ficha, adicionar medicamento, registrar dose | ✓ | ✓ | |
 | Apagar dose registrada por engano | todas | só as próprias | |
-| Estender, suspender, editar, liberar | ✓ | | |
+| Estender o tempo de uso e liberar o tratamento | ✓ | ✓ | |
+| Suspender, editar ou remover medicamento, voltar para tratamento | ✓ | | |
 | Lixeira e exclusão definitiva | ✓ | | |
 | Importar backup | ✓ | | |
 | Criar usuários e voltar senha para a padrão | ✓ | | |
